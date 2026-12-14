@@ -129,7 +129,7 @@ final class Updater: ObservableObject {
         phase = .downloading(0)
         work = Task { [weak self] in
             do {
-                let dmg = try await Self.download(rel) { p in Task { @MainActor in
+                let dmg = try await Self.download(rel) { p in _ = Task { @MainActor in
                     if case .downloading = self?.phase { self?.phase = .downloading(p) }
                 } }
                 try Task.checkCancellation()

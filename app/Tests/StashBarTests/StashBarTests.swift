@@ -99,7 +99,7 @@ final class MiscTests: XCTestCase {
     func testParsesRelease() throws {
         let json = """
         {"tag_name":"v1.0.12","html_url":"https://github.com/TechSferaHQ/Stashbar/releases/tag/v1.0.12",
-         "body":"## What's new\n- Update from Settings without leaving the app\n- Faster popover\n\n## Install\n- Drag to Applications",
+         "body":"## What's new\\n- Update from Settings without leaving the app\\n- Faster popover\\n\\n## Install\\n- Drag to Applications",
          "assets":[{"name":"Stashbar.dmg","size":2700000,"digest":"sha256:ABCDEF0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
                     "browser_download_url":"https://github.com/TechSferaHQ/Stashbar/releases/download/v1.0.12/Stashbar.dmg"},
                    {"name":"Stashbar.dmg.sha256","size":65,
