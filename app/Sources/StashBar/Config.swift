@@ -13,8 +13,8 @@ enum Config {
     static var signInPage: URL { website.appendingPathComponent("auth") }
     static var helpPage: URL { website.appendingPathComponent("help") }
     static var privacyPage: URL { website.appendingPathComponent("privacy") }
-    static let repo = URL(string: "https://github.com/sajidur7/Stashbar")!
-    static let latestReleaseAPI = URL(string: "https://api.github.com/repos/sajidur7/Stashbar/releases/latest")!
+    static let repo = URL(string: "https://github.com/TechSferaHQ/Stashbar")!
+    static let latestReleaseAPI = URL(string: "https://api.github.com/repos/TechSferaHQ/Stashbar/releases/latest")!
 
     /// Apple sign-in needs an Apple Developer account (Services ID + key in Firebase).
     /// Flip to true once it's configured in the Firebase console.

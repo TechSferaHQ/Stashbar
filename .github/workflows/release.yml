@@ -24,6 +24,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # tags + history for the release notes
 
       - name: Toolchain
         run: swift --version
@@ -69,9 +71,23 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: 1.0.${{ github.run_number }}
         run: |
-          gh release create "v$VERSION" app/build/Stashbar.dmg \
-            --title "Stashbar $VERSION" \
-            --notes "Download **Stashbar.dmg**, open it and drag Stashbar to Applications.
+          cd app/build
+          # Checksum the in-app updater verifies before installing (GitHub's own asset digest is checked first).
+          shasum -a 256 Stashbar.dmg | awk '{print $1}' > Stashbar.dmg.sha256
+          # "What's new": app changes since the previous release, shown in Settings → About.
+          PREV=$(git describe --tags --abbrev=0 2>/dev/null || true)
+          CHANGES=$(git log --no-merges --pretty='- %s' ${PREV:+$PREV..HEAD} -- ../ | head -6)
+          [ -n "$CHANGES" ] || CHANGES="- Fixes and improvements"
+          cat > notes.md <<EOF
+          ## What's new
+          $CHANGES
 
-          First launch: macOS will say it can't verify the developer. Open **System Settings → Privacy & Security**, scroll down and click **Open Anyway** (once). Commit: ${GITHUB_SHA::7}" \
+          ## Install
+          Already have Stashbar? Open **Settings → About → Update now**: it updates and restarts by itself.
+
+          New install: download **Stashbar.dmg**, open it and drag Stashbar to Applications. First launch: macOS will say it can't verify the developer. Open **System Settings → Privacy & Security**, scroll down and click **Open Anyway** (once). Commit: ${GITHUB_SHA::7}
+          EOF
+          gh release create "v$VERSION" Stashbar.dmg Stashbar.dmg.sha256 \
+            --title "Stashbar $VERSION" \
+            --notes-file notes.md \
             --latest

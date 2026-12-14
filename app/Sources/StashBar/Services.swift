@@ -346,22 +346,9 @@ enum ImportExport {
     }
 }
 
-// MARK: - Updates (GitHub releases)
+// MARK: - Updates (version comparison; the in-app updater lives in Updater.swift)
 
 enum Updates {
-    struct Result { var latest: String; var url: URL; var newer: Bool }
-
-    static func check() async -> Result? {
-        var req = URLRequest(url: Config.latestReleaseAPI)
-        req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        guard let (data, _) = try? await URLSession.shared.data(for: req),
-              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let tag = json["tag_name"] as? String,
-              let html = (json["html_url"] as? String).flatMap(URL.init(string:)) else { return nil }
-        let latest = tag.trimmingCharacters(in: CharacterSet(charactersIn: "v"))
-        return Result(latest: latest, url: html, newer: isNewer(latest, than: Config.appVersion))
-    }
-
     static func isNewer(_ a: String, than b: String) -> Bool {
         let pa = a.split(separator: ".").map { Int($0) ?? 0 }
         let pb = b.split(separator: ".").map { Int($0) ?? 0 }

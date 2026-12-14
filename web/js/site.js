@@ -1,9 +1,9 @@
 // Stashbar website: download links + scroll-zoom macOS desktop hero + interactive 1:1 Stashbar Mac app views.
-export const DMG_URL = 'https://github.com/sajidur7/Stashbar/releases/latest/download/Stashbar.dmg';
+export const DMG_URL = 'https://github.com/TechSferaHQ/Stashbar/releases/latest/download/Stashbar.dmg';
 
 document.querySelectorAll('[data-download]').forEach(a => { a.href = DMG_URL; });
 
-fetch('https://api.github.com/repos/sajidur7/Stashbar/releases/latest')
+fetch('https://api.github.com/repos/TechSferaHQ/Stashbar/releases/latest')
   .then(r => (r.ok ? r.json() : null))
   .then(j => {
     if (!j) return;
@@ -1397,7 +1397,7 @@ if (document.getElementById('heroPin')) {
         const name = (card.querySelector('.pr-name')?.textContent || '').trim();
         const plan = name === 'Monthly' ? 'monthly' : name === 'Lifetime' ? 'lifetime' : null;
         if (!a || !plan) return;
-        a.href = cur === 'BDT' ? `/pay/bd?plan=${plan}` : 'https://github.com/sajidur7/Stashbar/releases/latest/download/Stashbar.dmg';
+        a.href = cur === 'BDT' ? `/pay/bd?plan=${plan}` : 'https://github.com/TechSferaHQ/Stashbar/releases/latest/download/Stashbar.dmg';
       });
       btn.textContent = cur === 'BDT' ? 'Show prices in USD' : 'Show prices in BDT';
       btn.dataset.cur = cur;

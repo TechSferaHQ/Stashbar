@@ -20,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSM
     private let popoverUI = PopoverUI()
     private var cancellables = Set<AnyCancellable>()
     private var syncTimer: Timer?
+    private var updateTimer: Timer?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Only one StashBar at a time.
@@ -52,6 +53,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSM
 
         syncTimer = Timer.scheduledTimer(withTimeInterval: 90, repeats: true) { _ in
             Task { @MainActor in if Prefs.shared.autoSync { await Store.shared.syncNow() } }
+        }
+
+        // Look for a new version shortly after launch, then every 6 hours (quietly: no errors shown).
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 8_000_000_000)
+            await Updater.shared.check(quiet: true)
+        }
+        updateTimer = Timer.scheduledTimer(withTimeInterval: 6 * 3600, repeats: true) { _ in
+            Task { @MainActor in await Updater.shared.check(quiet: true) }
         }
 
         if !prefs.onboarded {
@@ -107,7 +117,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSM
         menu.addItem(stash)
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ","))
-        menu.addItem(NSMenuItem(title: "Check for updates…", action: #selector(checkUpdates), keyEquivalent: ""))
+        let updateTitle = Updater.shared.updateAvailable.map { "Update to \($0.version)…" } ?? "Check for updates…"
+        menu.addItem(NSMenuItem(title: updateTitle, action: #selector(checkUpdates), keyEquivalent: ""))
         menu.addItem(.separator())
         let quit = NSMenuItem(title: "Quit Stashbar", action: #selector(quit), keyEquivalent: "q")
         menu.addItem(quit)

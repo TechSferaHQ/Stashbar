@@ -7,7 +7,7 @@
   "cleanUrls": true,
   "trailingSlash": false,
   "redirects": [
-    { "source": "/download", "destination": "https://github.com/sajidur7/Stashbar/releases/latest/download/Stashbar.dmg", "permanent": false }
+    { "source": "/download", "destination": "https://github.com/TechSferaHQ/Stashbar/releases/latest/download/Stashbar.dmg", "permanent": false }
   ],
   "headers": [
     {

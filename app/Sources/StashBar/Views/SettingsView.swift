@@ -568,37 +568,25 @@ struct DataPane: View {
 }
 
 struct AboutPane: View {
-    @State private var status = "Up to date"
-    @State private var checking = false
-    @State private var updateURL: URL?
+    @ObservedObject private var updater = Updater.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
-            HStack(spacing: 22) {
-                Artwork(name: "app-icon-dark", size: 88)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Stashbar").heading(28).foregroundColor(Tok.text)
-                    Text("Version \(Config.appVersion) (\(Config.buildNumber)) · \(status)").font(13).foregroundColor(Tok.muted)
-                }
-                Spacer()
-                if let updateURL {
-                    Button { NSWorkspace.shared.open(updateURL) } label: {
-                        HStack(spacing: 8) { Icon(name: "download", size: 14, color: Palette.ink); Text("Download update") }
+            VStack(alignment: .leading, spacing: 20) {
+                HStack(spacing: 22) {
+                    Artwork(name: "app-icon-dark", size: 88)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Stashbar").heading(28).foregroundColor(Tok.text)
+                        Text("Version \(Config.appVersion) (\(Config.buildNumber)) · \(statusText)").font(13).foregroundColor(Tok.muted)
                     }
-                    .buttonStyle(PrimaryButtonStyle(height: 40))
-                } else {
-                    Button { check() } label: {
-                        HStack(spacing: 8) {
-                            if checking { ProgressView().controlSize(.small) } else { Icon(name: "refresh-cw", size: 14) }
-                            Text("Check for updates")
-                        }
-                    }
-                    .buttonStyle(OutlineButtonStyle(height: 40))
-                    .disabled(checking)
+                    Spacer()
+                    actionButton
                 }
+                detail
             }
             .padding(26)
             .background(RoundedRectangle(cornerRadius: Radius.card).fill(Tok.surface))
+            .animation(.easeOut(duration: 0.2), value: updater.phase)
 
             VStack(spacing: 0) {
                 aboutLink("book-open", "Help & keyboard guide", Config.helpPage)
@@ -607,19 +595,95 @@ struct AboutPane: View {
                 aboutLink("mail", "Email us", URL(string: "mailto:incognitoshimul@gmail.com?subject=Stashbar")!)
             }
         }
-        .onAppear { check() }
+        .onAppear { Task { await updater.check() } }
     }
 
-    private func check() {
-        checking = true
-        status = "Checking…"
-        Task {
-            let r = await Updates.check()
-            checking = false
-            if let r {
-                if r.newer { status = "Version \(r.latest) available"; updateURL = r.url } else { status = "Up to date" }
-            } else {
-                status = "Couldn’t check"
+    private var statusText: String {
+        switch updater.phase {
+        case .checking: return "Checking…"
+        case .available(let r): return "Version \(r.version) available"
+        case .downloading(let p): return "Downloading… \(Int(p * 100))%"
+        case .installing: return "Installing…"
+        case .failed: return "Couldn’t update"
+        case .upToDate, .idle:
+            if updater.justUpdatedFrom != nil { return "Updated just now" }
+            return updater.phase == .upToDate ? "Up to date" : "Checks automatically"
+        }
+    }
+
+    @ViewBuilder private var actionButton: some View {
+        switch updater.phase {
+        case .available:
+            Button { updater.install() } label: {
+                HStack(spacing: 8) { Icon(name: "download", size: 14, color: Palette.ink); Text("Update now") }
+            }
+            .buttonStyle(PrimaryButtonStyle(height: 40))
+        case .downloading:
+            Button("Cancel") { updater.cancel() }.buttonStyle(OutlineButtonStyle(height: 40))
+        case .installing:
+            HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Restarting…").font(13).foregroundColor(Tok.muted) }
+                .frame(height: 40)
+        case .failed:
+            Button { Task { await updater.check() } } label: {
+                HStack(spacing: 8) { Icon(name: "refresh-cw", size: 14); Text("Try again") }
+            }
+            .buttonStyle(OutlineButtonStyle(height: 40))
+        default:
+            Button { Task { await updater.check() } } label: {
+                HStack(spacing: 8) {
+                    if updater.phase == .checking { ProgressView().controlSize(.small) } else { Icon(name: "refresh-cw", size: 14) }
+                    Text("Check for updates")
+                }
+            }
+            .buttonStyle(OutlineButtonStyle(height: 40))
+            .disabled(updater.phase == .checking)
+        }
+    }
+
+    @ViewBuilder private var detail: some View {
+        switch updater.phase {
+        case .available(let r):
+            VStack(alignment: .leading, spacing: 10) {
+                if !r.notes.isEmpty {
+                    Text("WHAT’S NEW").font(11, .medium).foregroundColor(Tok.muted)
+                    ForEach(Array(r.notes.enumerated()), id: \.offset) { _, note in
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Circle().fill(Palette.accent).frame(width: 6, height: 6)
+                            Text(note).font(13).foregroundColor(Tok.text).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+                Text("Stashbar downloads the update and restarts in a few seconds. Your links stay where they are.")
+                    .font(12).foregroundColor(Tok.muted)
+            }
+        case .downloading(let p):
+            VStack(alignment: .leading, spacing: 8) {
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Tok.line)
+                        Capsule().fill(Palette.accent).frame(width: max(8, geo.size.width * CGFloat(p)))
+                    }
+                }
+                .frame(height: 8)
+                .animation(.linear(duration: 0.15), value: p)
+                Text("Downloading the update…").font(12).foregroundColor(Tok.muted)
+            }
+        case .installing:
+            Text("Installing. Stashbar will close and open again by itself.").font(12).foregroundColor(Tok.muted)
+        case .failed(let message):
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Icon(name: "triangle-alert", size: 14)
+                    Text(message).font(13).foregroundColor(Tok.text).fixedSize(horizontal: false, vertical: true)
+                }
+                Button { NSWorkspace.shared.open(updater.latest?.pageURL ?? Config.website.appendingPathComponent("download")) } label: {
+                    Text("Download manually instead").font(12).underline().foregroundColor(Tok.muted)
+                }
+                .buttonStyle(.plain)
+            }
+        default:
+            if let from = updater.justUpdatedFrom {
+                Text("Updated from \(from) to \(Config.appVersion).").font(12).foregroundColor(Tok.muted)
             }
         }
     }

@@ -96,6 +96,29 @@ final class ImportExportTests: XCTestCase {
 }
 
 final class MiscTests: XCTestCase {
+    func testParsesRelease() throws {
+        let json = """
+        {"tag_name":"v1.0.12","html_url":"https://github.com/TechSferaHQ/Stashbar/releases/tag/v1.0.12",
+         "body":"## What's new\n- Update from Settings without leaving the app\n- Faster popover\n\n## Install\n- Drag to Applications",
+         "assets":[{"name":"Stashbar.dmg","size":2700000,"digest":"sha256:ABCDEF0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
+                    "browser_download_url":"https://github.com/TechSferaHQ/Stashbar/releases/download/v1.0.12/Stashbar.dmg"},
+                   {"name":"Stashbar.dmg.sha256","size":65,
+                    "browser_download_url":"https://github.com/TechSferaHQ/Stashbar/releases/download/v1.0.12/Stashbar.dmg.sha256"}]}
+        """
+        let r = try XCTUnwrap(ReleaseInfo.parse(Data(json.utf8)))
+        XCTAssertEqual(r.version, "1.0.12")
+        XCTAssertEqual(r.notes, ["Update from Settings without leaving the app", "Faster popover"])
+        XCTAssertEqual(r.sha256, "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789")
+        XCTAssertEqual(r.size, 2700000)
+        XCTAssertEqual(r.dmgURL.lastPathComponent, "Stashbar.dmg")
+        XCTAssertEqual(r.checksumURL?.lastPathComponent, "Stashbar.dmg.sha256")
+    }
+
+    func testReleaseWithoutDMGIsIgnored() {
+        let json = #"{"tag_name":"v2.0.0","assets":[{"name":"notes.txt","browser_download_url":"https://example.com/notes.txt"}]}"#
+        XCTAssertNil(ReleaseInfo.parse(Data(json.utf8)))
+    }
+
     func testVersionCompare() {
         XCTAssertTrue(Updates.isNewer("1.0.10", than: "1.0.9"))
         XCTAssertFalse(Updates.isNewer("1.0.9", than: "1.0.9"))
