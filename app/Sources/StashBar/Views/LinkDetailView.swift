@@ -125,6 +125,7 @@ struct LinkDetailView: View {
                                     .background(RoundedRectangle(cornerRadius: Radius.control).fill(Palette.charcoal))
                                 }
                                 .buttonStyle(.plain)
+                                .help("Remove tag \(t)").accessibilityLabel("Remove tag \(t)")
                                 .help("Remove tag")
                             }
                             HStack(spacing: 4) {

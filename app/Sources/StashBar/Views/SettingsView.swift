@@ -63,6 +63,7 @@ struct SettingsRoot: View {
 struct SettingsSidebar: View {
     @ObservedObject var nav: SettingsNav
     @ObservedObject private var store = Store.shared
+    @ObservedObject private var updater = Updater.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -111,8 +112,9 @@ struct SettingsSidebar: View {
                             Icon(name: s.icon, size: 15, color: on ? Palette.ink : Tok.sidebarText)
                             Text(s.title).font(13, on ? .medium : .regular).foregroundColor(on ? Palette.ink : Tok.sidebarText)
                             Spacer()
-                            if s == .account && store.isGuest {
-                                Circle().fill(Palette.accent).frame(width: 7, height: 7)
+                            if (s == .account && store.isGuest) || (s == .about && updater.updateAvailable != nil) {
+                                Circle().fill(on ? Palette.ink : Palette.accent).frame(width: 7, height: 7)
+                                    .accessibilityLabel(s == .about ? "Update available" : "Not backed up")
                             }
                         }
                         .padding(.horizontal, 12).frame(height: 36)
@@ -218,6 +220,8 @@ struct AccountPane: View {
                                 .offset(x: 2, y: 2)
                         }
                     }
+                    .help("Change profile photo")
+                    .accessibilityLabel("Change profile photo")
                     .buttonStyle(.plain)
                     .help("Change profile photo")
                     VStack(alignment: .leading, spacing: 4) {
@@ -489,8 +493,11 @@ struct CleaningPane: View {
                     ForEach(prefs.trackerList, id: \.self) { t in
                         HStack(spacing: 6) {
                             Text(t).font(12).foregroundColor(Tok.text)
-                            Button { prefs.trackerList.removeAll { $0 == t } } label: { Icon(name: "x", size: 10, color: Tok.muted) }
+                            Button { prefs.trackerList.removeAll { $0 == t } } label: {
+                                Icon(name: "x", size: 10, color: Tok.muted).frame(width: 20, height: 20).contentShape(Rectangle())
+                            }
                                 .buttonStyle(.plain).help("Stop stripping \(t)")
+                                .accessibilityLabel("Stop stripping \(t)")
                         }
                         .padding(.leading, 12).padding(.trailing, 8).frame(height: 30)
                         .background(RoundedRectangle(cornerRadius: Radius.control).fill(Tok.surface))
@@ -676,7 +683,8 @@ struct AboutPane: View {
                     Icon(name: "triangle-alert", size: 14)
                     Text(message).font(13).foregroundColor(Tok.text).fixedSize(horizontal: false, vertical: true)
                 }
-                Button { NSWorkspace.shared.open(updater.latest?.pageURL ?? Config.website.appendingPathComponent("download")) } label: {
+                // Straight to the DMG via the website, not the GitHub release page
+                Button { NSWorkspace.shared.open(Config.website.appendingPathComponent("download")) } label: {
                     Text("Download manually instead").font(12).underline().foregroundColor(Tok.muted)
                 }
                 .buttonStyle(.plain)

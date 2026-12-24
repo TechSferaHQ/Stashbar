@@ -1820,3 +1820,20 @@ html.pt-fallback.pt-leaving body{opacity:0;transform:translateY(-8px);transition
   html.pt-fallback body{animation:none}
   html.pt-fallback.pt-leaving body{transition:none}
 }
+
+/* Phones: footer and logo links get finger-sized tap areas (≥40px) without changing the look */
+@media (max-width:768px){
+  .closing-col{gap:0}
+  .closing-col h4{margin-bottom:2px}
+  .closing-col a{padding:10px 0;min-height:40px;box-sizing:border-box;display:flex;align-items:center}
+  .closing-bottom-links a{padding:10px 0;display:inline-flex;align-items:center;min-height:40px;box-sizing:border-box}
+  .brand{min-height:40px}
+}
+@media (max-width:768px){
+  /* Footer link groups two-up instead of one long column */
+  .closing-cols{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 24px}
+  /* Help "Still stuck?" banner: text gets the full width, button below it */
+  .stuck{gap:12px 14px;padding:18px}
+  .stuck span{flex:1 1 calc(100% - 40px)}
+  .stuck .btn{flex:1 1 100%;justify-content:center}
+}

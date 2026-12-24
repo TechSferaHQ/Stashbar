@@ -114,6 +114,11 @@ final class MiscTests: XCTestCase {
         XCTAssertEqual(r.checksumURL?.lastPathComponent, "Stashbar.dmg.sha256")
     }
 
+    func testReleaseFromAnotherHostIsIgnored() {
+        let json = #"{"tag_name":"v9.0.0","assets":[{"name":"Stashbar.dmg","size":1,"digest":"sha256:00","browser_download_url":"https://evil.example.com/Stashbar.dmg"}]}"#
+        XCTAssertNil(ReleaseInfo.parse(Data(json.utf8)))
+    }
+
     func testReleaseWithoutDMGIsIgnored() {
         let json = #"{"tag_name":"v2.0.0","assets":[{"name":"notes.txt","browser_download_url":"https://example.com/notes.txt"}]}"#
         XCTAssertNil(ReleaseInfo.parse(Data(json.utf8)))

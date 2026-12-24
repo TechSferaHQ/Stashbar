@@ -164,7 +164,7 @@ struct CanvasSidebar: View {
                     Spacer()
                     Button { Windows.shared.showSettings(section: .general, from: .links) } label: {
                         Icon(name: "settings-2", size: 14, color: Tok.sidebarMuted)
-                    }.buttonStyle(.plain).help("Settings")
+                    }.buttonStyle(.plain).help("Settings").accessibilityLabel("Settings")
                 }
                 Button("Sign in to back up") { Windows.shared.showSettings(section: .account, from: .links) }
                     .buttonStyle(PrimaryButtonStyle(height: 34, fullWidth: true))

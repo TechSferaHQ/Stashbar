@@ -5,6 +5,7 @@ struct PopoverView: View {
     let actions: PopoverActions
     @ObservedObject private var store = Store.shared
     @ObservedObject private var prefs = Prefs.shared
+    @ObservedObject private var updater = Updater.shared
     @FocusState private var searchFocused: Bool
 
     var body: some View {
@@ -107,6 +108,16 @@ struct PopoverView: View {
                     .buttonStyle(.plain).font(12).foregroundColor(Tok.text).underline()
             }
             Spacer()
+            if let r = updater.updateAvailable {
+                // A new version is waiting: one click to Settings → About, where "Update now" lives
+                Button { actions.close(); Windows.shared.showSettings(section: .about, from: .popover) } label: {
+                    Text("Update ready").font(11, .medium).foregroundColor(Palette.ink)
+                        .padding(.horizontal, 8).frame(height: 22)
+                        .background(Capsule().fill(Palette.accent))
+                }
+                .buttonStyle(.plain).help("Stashbar \(r.version) is ready to install")
+                .padding(.trailing, 4)
+            }
             Button(action: actions.openCanvas) { Icon(name: "layout-grid", size: 15) }
                 .buttonStyle(.plain).help("Open canvas (⌘E)").keyboardShortcut("e", modifiers: .command)
                 .accessibilityLabel("Open canvas")

@@ -237,6 +237,7 @@ struct ProfilePhotoDialog: View {
                         .background(RoundedRectangle(cornerRadius: Radius.control).fill(Tok.surface))
                 }
                 .buttonStyle(.plain).keyboardShortcut(.cancelAction)
+                .help("Close (Esc)").accessibilityLabel("Close")
             }
             HStack { Spacer(); Avatar(account: preview, size: 120); Spacer() }.padding(.vertical, 6)
             Button { pick() } label: {

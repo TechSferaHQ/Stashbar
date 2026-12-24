@@ -32,7 +32,7 @@ struct ReleaseInfo: Equatable {
               let assets = json["assets"] as? [[String: Any]],
               let dmg = assets.first(where: { ($0["name"] as? String) == "Stashbar.dmg" }),
               let dmgURL = (dmg["browser_download_url"] as? String).flatMap(URL.init(string:)),
-              dmgURL.scheme == "https" else { return nil }
+              isGitHub(dmgURL) else { return nil }
         let page = (json["html_url"] as? String).flatMap(URL.init(string:)) ?? Config.repo
         var hex: String?
         if let digest = dmg["digest"] as? String, digest.hasPrefix("sha256:") {
@@ -40,11 +40,15 @@ struct ReleaseInfo: Equatable {
         }
         let sumURL = assets.first(where: { ($0["name"] as? String) == "Stashbar.dmg.sha256" })
             .flatMap { ($0["browser_download_url"] as? String).flatMap(URL.init(string:)) }
+            .flatMap { isGitHub($0) ? $0 : nil }
         return ReleaseInfo(version: tag.trimmingCharacters(in: CharacterSet(charactersIn: "vV")),
                            notes: whatsNew(json["body"] as? String ?? ""),
                            dmgURL: dmgURL, size: dmg["size"] as? Int ?? 0,
                            sha256: hex, checksumURL: sumURL, pageURL: page)
     }
+
+    /// Release files must be served from github.com over HTTPS (GitHub then redirects to its own CDN).
+    static func isGitHub(_ url: URL) -> Bool { url.scheme == "https" && url.host?.lowercased() == "github.com" }
 
     /// Bullet lines under a "What's new" heading in the release notes (at most 6).
     static func whatsNew(_ body: String) -> [String] {
