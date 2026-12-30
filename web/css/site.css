@@ -1734,7 +1734,7 @@ body{overflow-x:clip}
 /* ==========================================================================
    Pricing (app style: white / charcoal / beige cards, 16px radius, 1px lines)
    ========================================================================== */
-.pr-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;max-width:1120px;margin:56px auto 0;align-items:stretch}
+.pr-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;max-width:760px;margin:56px auto 0;align-items:stretch}
 .pr-card{--pr-fg:var(--ink);--pr-muted:var(--muted);--pr-line:var(--line);--pr-tile:var(--beige);
   position:relative;border-radius:var(--r-l);padding:28px;display:flex;flex-direction:column;gap:14px;color:var(--pr-fg)}
 .pr-free{background:#fff;border:1px solid var(--line)}

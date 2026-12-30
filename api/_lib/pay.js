@@ -8,8 +8,7 @@ const crypto = require('crypto');
 
 // Prices are decided here, on the server, so the browser can't change them.
 const PLANS = {
-  monthly: { name: 'Monthly', amount: { BDT: 499, USD: 4.99 }, days: 30 },
-  lifetime: { name: 'Lifetime', amount: { BDT: 999, USD: 9.99 }, days: null },
+  lifetime: { name: 'Lifetime', amount: { BDT: 1999, USD: 99.99 }, days: null },
 };
 
 const gatewayHost = () => (process.env.SSLCZ_LIVE === '1' ? 'https://securepay.sslcommerz.com' : 'https://sandbox.sslcommerz.com');

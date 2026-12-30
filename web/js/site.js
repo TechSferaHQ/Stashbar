@@ -1395,7 +1395,7 @@ if (document.getElementById('heroPin')) {
       document.querySelectorAll('#pricing .pr-card').forEach(card => {
         const a = card.querySelector('.pr-cta');
         const name = (card.querySelector('.pr-name')?.textContent || '').trim();
-        const plan = name === 'Monthly' ? 'monthly' : name === 'Lifetime' ? 'lifetime' : null;
+        const plan = name === 'Lifetime' ? 'lifetime' : null;
         if (!a || !plan) return;
         a.href = cur === 'BDT' ? `/pay/bd?plan=${plan}` : 'https://github.com/TechSferaHQ/Stashbar/releases/latest/download/Stashbar.dmg';
       });
