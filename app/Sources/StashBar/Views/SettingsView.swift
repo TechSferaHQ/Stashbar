@@ -18,9 +18,11 @@ struct SettingsRoot: View {
                 }
                 .padding(.horizontal, 48)
                 .padding(.bottom, 40)
-                .frame(maxWidth: 760, alignment: .leading)
+                // Readable column that grows with the window, then centers.
+                .frame(maxWidth: 880, alignment: .leading)
+                .frame(maxWidth: .infinity)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .background(Tok.bg)
         }
         .ignoresSafeArea()
