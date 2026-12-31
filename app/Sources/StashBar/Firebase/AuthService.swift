@@ -283,8 +283,9 @@ final class LoopbackServer {
         <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f4f2f0;font-family:-apple-system,system-ui,sans-serif;color:#0c0a08}
         .c{background:#fff;border:1px solid #ebe6df;border-radius:16px;padding:40px;max-width:420px;text-align:left}
         h1{font-weight:500;font-size:32px;letter-spacing:-.04em;margin:18px 0 10px}p{color:#6d6c6b;font-size:15px;line-height:1.55;margin:0}
-        .i{width:56px;height:56px;border-radius:13px;background:#e4f222}</style></head>
-        <body><div class="c"><div class="i"></div><h1>\(title)</h1><p>\(body)</p></div>
+        .i{width:56px;height:56px;border-radius:13px;background:#e4f222;display:grid;place-items:center}</style>
+        <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Crect width=%27100%27 height=%27100%27 rx=%2723%27 fill=%27%23e4f222%27/%3E%3Cg transform=%27translate(48.4 50) scale(0.9077) translate(-43.2 -46.95) rotate(-28 50 50)%27%3E%3Cg fill=%27none%27 stroke=%27%23000%27 stroke-width=%277%27 stroke-linecap=%27round%27%3E%3Cellipse cx=%2750%27 cy=%2732%27 rx=%2726%27 ry=%2713%27/%3E%3Cpath d=%27M24 32v7a26 13 0 0 0 52 0v-7%27/%3E%3C/g%3E%3Cpath d=%27M46 52h8l-2.6 27.5a1.4 1.4 0 0 1-2.8 0z%27/%3E%3C/g%3E%3C/svg%3E"></head>
+        <body><div class="c"><div class="i"><svg width="30" height="30" viewBox="11.95 13.90 66.10 66.10" aria-hidden="true"><g transform="rotate(-28 50 50)"><g fill="none" stroke="#000" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="50" cy="32" rx="26" ry="13"/><path d="M24 32v7a26 13 0 0 0 52 0v-7"/></g><path d="M46 52h8l-2.6 27.5a1.4 1.4 0 0 1-2.8 0z" fill="#000"/></g></svg></div><h1>\(title)</h1><p>\(body)</p></div>
         <script>setTimeout(function(){window.close()},1500)</script></body></html>
         """
     }
