@@ -454,11 +454,13 @@ struct LinkCard: View {
                     }
                 }
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(link.title).font(13).foregroundColor(Tok.text).lineLimit(2)
+                    Text(link.title).font(13).foregroundColor(Tok.text).lineLimit(2).truncationMode(.tail)
+                        .help(link.title)
                         .frame(maxWidth: .infinity, minHeight: 34, alignment: .topLeading)
                     HStack(spacing: 6) {
                         Text("\(link.domain) · \(RelativeTime.short(link.createdAt))")
                             .font(12).foregroundColor(Tok.muted).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                        ShareButton(url: link.url)
                         IconButton(icon: "archive", help: "Archive") { Store.shared.archive(link.id) }
                         IconButton(icon: "trash-2", help: "Delete") { nav.confirmDeleteID = link.id }
                     }
@@ -497,9 +499,9 @@ struct ArchiveList: View {
                 .background(RoundedRectangle(cornerRadius: Radius.control).fill(Tok.surface))
                 ForEach(links) { link in
                     HStack(spacing: 12) {
-                        LogoTile(domain: link.domain, size: 40, iconSize: 17)
+                        LogoTile(domain: link.domain, size: 40, iconSize: 17, previewURL: link.previewImageURL)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(link.title).font(13).foregroundColor(Tok.text).lineLimit(1)
+                            Text(link.title).font(13).foregroundColor(Tok.text).lineLimit(1).truncationMode(.tail)
                             Text("\(link.domain) · archived \(RelativeTime.short(link.updatedAt))").font(12).foregroundColor(Tok.muted)
                         }
                         Spacer()
@@ -507,6 +509,7 @@ struct ArchiveList: View {
                             HStack(spacing: 6) { Icon(name: "archive-restore", size: 14, color: Palette.ink); Text("Restore") }
                         }
                         .buttonStyle(PrimaryButtonStyle(height: 34))
+                        ShareButton(url: link.url, size: 34, iconSize: 14)
                         IconButton(icon: "trash-2", size: 34, iconSize: 14, help: "Delete forever") { nav.confirmDeleteID = link.id }
                     }
                     .padding(12)

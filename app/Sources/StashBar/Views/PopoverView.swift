@@ -204,9 +204,9 @@ struct PopoverRow: View {
     var body: some View {
         Button(action: onOpen) {
             HStack(spacing: 12) {
-                LogoTile(domain: link.domain, size: prefs.compact ? 26 : 32, iconSize: prefs.compact ? 13 : 15)
+                LogoTile(domain: link.domain, size: prefs.compact ? 26 : 32, iconSize: prefs.compact ? 13 : 15, previewURL: link.previewImageURL)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(link.title).font(13).foregroundColor(Tok.text).lineLimit(1)
+                    Text(link.title).font(13).foregroundColor(Tok.text).lineLimit(1).truncationMode(.tail)
                     Text("\(link.domain) · \(RelativeTime.short(link.createdAt))").font(12).foregroundColor(Tok.muted).lineLimit(1)
                 }
                 Spacer(minLength: 0)
@@ -219,7 +219,7 @@ struct PopoverRow: View {
         }
         .buttonStyle(.plain)
         .onHover { hover = $0 }
-        .help(link.url)
+        .help(link.title + "\n" + link.url)
         .contextMenu { LinkMenu(link: link, onDetail: onDetail) }
     }
 }
@@ -234,6 +234,7 @@ struct LinkMenu: View {
     var body: some View {
         Button("Open") { store.open(link) }
         Button("Copy link") { store.copy(link) }
+        if let u = URL(string: link.url) { ShareLink("Share…", item: u) }
         if let onDetail { Button("Show details") { onDetail() } }
         Divider()
         Button(link.pinned ? "Unpin" : "Pin to top") { store.togglePin(link.id) }

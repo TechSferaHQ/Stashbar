@@ -69,9 +69,17 @@ enum LinkCleaner {
         return false
     }
 
+    /// Path words that say nothing about the page ("watch", "index", ...).
+    static let genericTitles: Set<String> = ["watch", "index", "home", "view", "p", "post", "posts", "status", "video",
+                                             "videos", "shorts", "embed", "live", "page", "item", "article", "default",
+                                             "main", "search", "results", "playlist", "reel", "reels", "s", "a", "e", "file", "d", "edit"]
+
     static func guessTitle(_ comps: URLComponents, domain: String) -> String {
         let segs = comps.path.split(separator: "/").map(String.init)
         guard var seg = segs.last?.removingPercentEncoding else { return domain }
+        if genericTitles.contains(seg.lowercased()) || segs.count > 1 && seg.count > 18 && seg.range(of: "^[A-Za-z0-9_-]+$", options: .regularExpression) != nil && seg.range(of: "[-_]", options: .regularExpression) == nil {
+            return domain
+        }
         if let dot = seg.range(of: "\\.[A-Za-z0-9]+$", options: .regularExpression) { seg.removeSubrange(dot) }
         seg = seg.replacingOccurrences(of: "[-_+]+", with: " ", options: .regularExpression)
             .trimmingCharacters(in: .whitespaces)

@@ -393,10 +393,49 @@ struct LogoTile: View {
     let domain: String
     var size: CGFloat = 32
     var iconSize: CGFloat = 15
+    /// When set (and previews are on), the page's preview image fills the tile instead of the site icon.
+    var previewURL: String? = nil
+    @ObservedObject private var prefs = Prefs.shared
+    @State private var image: NSImage?
+
     var body: some View {
-        Icon(name: SiteLogo.icon(for: domain), size: iconSize)
-            .frame(width: size, height: size)
-            .background(RoundedRectangle(cornerRadius: Radius.control).fill(Tok.surface))
+        ZStack {
+            RoundedRectangle(cornerRadius: Radius.control).fill(Tok.surface)
+            if prefs.linkPreviews, let image {
+                Image(nsImage: image).resizable().scaledToFill()
+                    .frame(width: size, height: size)
+                    .clipShape(RoundedRectangle(cornerRadius: Radius.control))
+            } else {
+                Icon(name: SiteLogo.icon(for: domain), size: iconSize)
+            }
+        }
+        .frame(width: size, height: size)
+        .task(id: previewURL) {
+            if prefs.linkPreviews, let u = previewURL { image = await PreviewCache.image(for: u) } else { image = nil }
+        }
+    }
+}
+
+/// Opens the macOS share sheet for a link (Messages, Mail, AirDrop, Notes...).
+struct ShareButton: View {
+    let url: String
+    var size: CGFloat = 28
+    var iconSize: CGFloat = 13
+    @State private var hover = false
+
+    var body: some View {
+        if let u = URL(string: url) {
+            ShareLink(item: u) {
+                Icon(name: "share", size: iconSize, color: hover ? Palette.ink : Tok.text)
+                    .frame(width: size, height: size)
+                    .background(RoundedRectangle(cornerRadius: Radius.control).fill(hover ? Palette.accent : Color.clear))
+                    .overlay(RoundedRectangle(cornerRadius: Radius.control).strokeBorder(hover ? Color.clear : Tok.line, lineWidth: 1))
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Share")
+            .onHover { hover = $0 }
+        }
     }
 }
 

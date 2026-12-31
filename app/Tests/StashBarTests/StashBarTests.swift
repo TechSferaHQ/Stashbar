@@ -130,6 +130,18 @@ final class MiscTests: XCTestCase {
         XCTAssertFalse(Updates.isNewer("1.0", than: "1.0.1"))
     }
 
+    func testYouTubeID() {
+        XCTAssertEqual(PageMeta.youTubeID(URL(string: "https://www.youtube.com/watch?v=H5rPIFJVTF4&list=RD&index=2")!), "H5rPIFJVTF4")
+        XCTAssertEqual(PageMeta.youTubeID(URL(string: "https://youtu.be/H5rPIFJVTF4")!), "H5rPIFJVTF4")
+        XCTAssertEqual(PageMeta.youTubeID(URL(string: "https://youtube.com/shorts/abcDEF12345")!), "abcDEF12345")
+        XCTAssertNil(PageMeta.youTubeID(URL(string: "https://example.com/watch?v=x")!))
+    }
+
+    func testGenericPathIsNotATitle() {
+        let c = URLComponents(string: "https://www.youtube.com/watch?v=abc")!
+        XCTAssertEqual(LinkCleaner.guessTitle(c, domain: "youtube.com"), "youtube.com")
+    }
+
     func testPageTitle() {
         XCTAssertEqual(PageMeta.parseTitle("<html><head><title> Hello &amp; welcome </title></head>"), "Hello & welcome")
         XCTAssertEqual(PageMeta.parseTitle("<meta property=\"og:title\" content=\"OG Title\"><title>x</title>"), "OG Title")

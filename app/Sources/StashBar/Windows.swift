@@ -108,6 +108,7 @@ final class Windows: NSObject, NSWindowDelegate {
             .first { $0 !== w && $0.isVisible }
         if let previous, !w.isVisible { placeCentered(w, over: previous) }
         hideAll(except: w)
+        Dock.show()
         NSApp.activate(ignoringOtherApps: true)
         w.makeKeyAndOrderFront(nil)
     }
@@ -118,6 +119,7 @@ final class Windows: NSObject, NSWindowDelegate {
         for w in [canvasWindow, settingsWindow, onboardingWindow, billingWindow].compactMap({ $0 }) where w !== keep {
             w.orderOut(nil)
         }
+        if keep == nil { Task { @MainActor in Dock.hideIfIdle() } }
     }
 
     private func placeCentered(_ w: NSWindow, over old: NSWindow) {
@@ -154,7 +156,7 @@ final class Windows: NSObject, NSWindowDelegate {
 
     func closeSettingsAndGoBack() {
         switch settingsNav.back {
-        case .popover: settingsWindow?.orderOut(nil)
+        case .popover: settingsWindow?.orderOut(nil); Task { @MainActor in Dock.hideIfIdle() }
         default: break // showCanvas below hides Settings and puts the canvas where it was
         }
         switch settingsNav.back {
@@ -197,14 +199,43 @@ final class Windows: NSObject, NSWindowDelegate {
 
     func closeBilling() {
         billingWindow?.orderOut(nil)
+        Task { @MainActor in Dock.hideIfIdle() }
+    }
+
+    var anyWindowVisible: Bool {
+        [canvasWindow, settingsWindow, onboardingWindow, billingWindow].compactMap { $0 }.contains { $0.isVisible }
     }
 
     func windowWillClose(_ notification: Notification) {
         guard let w = notification.object as? NSWindow else { return }
+        Task { @MainActor in Dock.hideIfIdle() }
         if w === onboardingWindow, !Prefs.shared.onboarded, Store.shared.isSignedIn {
             // Closing the tour early after signing in still leaves a working app.
             // Without an account the tour comes back next time: there's no guest mode.
             Prefs.shared.onboarded = true
         }
+    }
+}
+
+/// Stashbar lives in the menu bar, but while one of its windows is open it shows in the Dock and
+/// the app switcher with its icon, like any Mac app. With "Show in Dock" on, it stays there.
+@MainActor
+enum Dock {
+    static func applyIcon() {
+        if let url = Bundle.main.url(forResource: "AppIcon", withExtension: "icns"), let img = NSImage(contentsOf: url) {
+            NSApp.applicationIconImage = img
+        }
+    }
+
+    static func show() {
+        if NSApp.activationPolicy() != .regular {
+            NSApp.setActivationPolicy(.regular)
+        }
+        applyIcon()
+    }
+
+    static func hideIfIdle() {
+        guard !Prefs.shared.showInDock, !Windows.shared.anyWindowVisible else { return }
+        NSApp.setActivationPolicy(.accessory)
     }
 }

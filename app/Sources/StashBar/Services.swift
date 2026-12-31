@@ -12,6 +12,7 @@ struct PageMeta {
 
     static func fetch(_ urlString: String) async -> PageMeta {
         guard let url = URL(string: urlString), url.scheme?.hasPrefix("http") == true else { return PageMeta() }
+        if let video = await oEmbed(url) { return video }
         var req = URLRequest(url: url, timeoutInterval: 10)
         req.setValue("Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15",
                      forHTTPHeaderField: "User-Agent")
@@ -24,6 +25,49 @@ struct PageMeta {
         let html = String(decoding: data.prefix(600_000), as: UTF8.self)
         return PageMeta(title: parseTitle(html), imageURL: meta(html, "og:image").flatMap { abs($0, base: resp.url) },
                         finalURL: final)
+    }
+
+    /// YouTube video id from watch, youtu.be, shorts, embed and live links.
+    static func youTubeID(_ url: URL) -> String? {
+        guard let host = url.host?.lowercased() else { return nil }
+        let parts = url.path.split(separator: "/").map(String.init)
+        var id: String?
+        if host.hasSuffix("youtu.be") {
+            id = parts.first
+        } else if host.hasSuffix("youtube.com") || host.hasSuffix("youtube-nocookie.com") {
+            if parts.first == "watch" {
+                id = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "v" }?.value
+            } else if parts.count >= 2, ["shorts", "embed", "live", "v"].contains(parts[0]) {
+                id = parts[1]
+            }
+        }
+        guard let id, id.range(of: "^[A-Za-z0-9_-]{6,20}$", options: .regularExpression) != nil else { return nil }
+        return id
+    }
+
+    /// Video sites block or consent-wall plain page fetches, so ask their oEmbed endpoints instead.
+    static func oEmbed(_ url: URL) async -> PageMeta? {
+        let host = url.host?.lowercased() ?? ""
+        let endpoint: String
+        var fallbackImage: String?
+        if let id = youTubeID(url) {
+            endpoint = "https://www.youtube.com/oembed?format=json&url=" + "https://www.youtube.com/watch?v=\(id)"
+            fallbackImage = "https://i.ytimg.com/vi/\(id)/hqdefault.jpg"
+        } else if host.hasSuffix("vimeo.com") {
+            let enc = url.absoluteString.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? url.absoluteString
+            endpoint = "https://vimeo.com/api/oembed.json?url=" + enc
+        } else {
+            return nil
+        }
+        var meta = PageMeta(title: nil, imageURL: fallbackImage, finalURL: url.absoluteString)
+        if let u = URL(string: endpoint),
+           let (data, resp) = try? await URLSession.shared.data(from: u),
+           (resp as? HTTPURLResponse)?.statusCode == 200,
+           let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            if let t = obj["title"] as? String { meta.title = clean(t) }
+            if fallbackImage == nil, let img = obj["thumbnail_url"] as? String { meta.imageURL = img }
+        }
+        return (meta.title != nil || meta.imageURL != nil) ? meta : nil
     }
 
     static func parseTitle(_ html: String) -> String? {

@@ -98,7 +98,15 @@ final class Prefs: ObservableObject {
     }
 
     func applyDock() {
-        NSApp.setActivationPolicy(showInDock ? .regular : .accessory)
+        let keep = showInDock
+        Task { @MainActor in
+            if keep || Windows.shared.anyWindowVisible {
+                NSApp.setActivationPolicy(.regular)
+                Dock.applyIcon()
+            } else {
+                NSApp.setActivationPolicy(.accessory)
+            }
+        }
     }
 
     func applyTheme() {

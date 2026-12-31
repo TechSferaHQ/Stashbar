@@ -56,6 +56,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSM
             Task { @MainActor in if Prefs.shared.autoSync { await Store.shared.syncNow() } }
         }
 
+        // Retry titles and preview images for links saved without them.
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            Store.shared.backfillMetadata()
+        }
+
         // Look for a new version shortly after launch, then every 6 hours (quietly: no errors shown).
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 8_000_000_000)

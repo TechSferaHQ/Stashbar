@@ -232,6 +232,26 @@ final class Store: ObservableObject {
 
     // MARK: Enrichment (expand short links, fetch title & preview)
 
+    private var backfilled = Set<String>()
+
+    /// Links saved before titles/previews could be fetched (or with a placeholder title like "Watch")
+    /// get one more try per launch.
+    func backfillMetadata() {
+        guard prefs.linkPreviews else { return }
+        let todo = links.filter { l in
+            !backfilled.contains(l.id) && (l.previewImageURL == nil || Self.placeholderTitle(l))
+        }.prefix(40)
+        for l in todo {
+            backfilled.insert(l.id)
+            enrich(l.id, fetchTitle: Self.placeholderTitle(l))
+        }
+    }
+
+    static func placeholderTitle(_ l: Link) -> Bool {
+        let t = l.title.trimmingCharacters(in: .whitespaces)
+        return t.isEmpty || t == l.domain || LinkCleaner.genericTitles.contains(t.lowercased())
+    }
+
     private func enrich(_ id: String, fetchTitle: Bool) {
         guard let link = link(id) else { return }
         let expand = prefs.expandShortLinks && LinkCleaner.isShortLink(link.domain)
