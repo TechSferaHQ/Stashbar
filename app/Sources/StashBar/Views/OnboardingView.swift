@@ -2,22 +2,56 @@ import SwiftUI
 
 @MainActor
 final class OnboardingModel: ObservableObject {
-    enum Step { case welcome, signIn, guestConfirm, restoring, shortcut, done }
+    enum Step { case welcome, signIn, checkingPlan, trial, trialStarted, buyLifetime, lifetimeActive, restoring, shortcut, done }
     @Published var step: Step = .welcome
     @Published var replay = false
+    let checkout = CheckoutFlow()
+
+    init() {
+        checkout.onActive = { [weak self] in self?.checkoutDone() }
+    }
 
     func reset(replay: Bool) {
         self.replay = replay
+        checkout.reset()
         step = .welcome
     }
 
     var dotIndex: Int {
         switch step {
         case .welcome: return 0
-        case .signIn, .guestConfirm, .restoring: return 1
-        case .shortcut: return 2
-        case .done: return 3
+        case .signIn, .restoring: return 1
+        case .checkingPlan, .trial, .trialStarted, .buyLifetime, .lifetimeActive: return 2
+        case .shortcut: return 3
+        case .done: return 4
         }
+    }
+
+    /// Where onboarding goes once the plan is sorted: restore links, or straight to the shortcut.
+    var afterPlan: Step { Store.shared.active.isEmpty ? .shortcut : .restoring }
+
+    /// After sign-in: check the plan, then start the trial, buy Lifetime, or skip payment.
+    func afterSignIn() {
+        step = .checkingPlan
+        Task {
+            await Billing.shared.refresh()
+            let b = Billing.shared
+            var next = afterPlan
+            if b.billingOn {
+                switch b.state {
+                case .lifetime: next = .lifetimeActive
+                case .trial, .trialCancelled, .paymentFailed: next = afterPlan
+                case .none: next = (b.plan?.trialUsed ?? false) ? .buyLifetime : .trial
+                case .expired, .refunded: next = .buyLifetime
+                }
+            }
+            checkout.reset()
+            step = next
+        }
+    }
+
+    private func checkoutDone() {
+        step = Billing.shared.state == .lifetime ? .lifetimeActive : .trialStarted
     }
 }
 
@@ -30,7 +64,15 @@ struct OnboardingRoot: View {
             switch model.step {
             case .welcome: WelcomeStep(model: model)
             case .signIn: SignInStep(model: model)
-            case .guestConfirm: GuestConfirmStep(model: model)
+            case .checkingPlan: CheckingPlanStep()
+            case .trial: TrialOfferScreen(flow: model.checkout)
+            case .trialStarted: TrialStartedScreen(onContinue: { model.step = model.afterPlan })
+            case .buyLifetime:
+                BuyLifetimeScreen(flow: model.checkout, refunded: Billing.shared.state == .refunded, onOtherAccount: {
+                    Store.shared.signOut(keepLocal: false)
+                    model.step = .signIn
+                })
+            case .lifetimeActive: LifetimeActiveScreen(onContinue: { model.step = model.afterPlan })
             case .restoring: RestoreStep(model: model)
             case .shortcut: ShortcutStep(model: model)
             case .done: DoneStep(model: model)
@@ -49,13 +91,13 @@ private struct StepDots: View {
     var dark = true
     var body: some View {
         HStack(spacing: 6) {
-            ForEach(0..<4) { i in
+            ForEach(0..<5) { i in
                 Capsule()
                     .fill(i == index ? Palette.accent : (dark ? Palette.graphite : Tok.sand))
                     .frame(width: i == index ? 22 : 6, height: 6)
             }
         }
-        .accessibilityLabel("Step \(index + 1) of 4")
+        .accessibilityLabel("Step \(index + 1) of 5")
     }
 }
 
@@ -78,7 +120,11 @@ struct WelcomeStep: View {
             HStack {
                 StepDots(index: 0)
                 Spacer()
-                Button { model.step = Store.shared.isSignedIn ? .shortcut : .signIn } label: {
+                Button {
+                    if !Store.shared.isSignedIn { model.step = .signIn }
+                    else if model.replay { model.step = .shortcut }
+                    else { model.afterSignIn() }
+                } label: {
                     HStack(spacing: 8) { Text("Get started"); Icon(name: "arrow-right", size: 16, color: Palette.ink) }
                 }
                 .buttonStyle(PrimaryButtonStyle(height: 44))
@@ -99,24 +145,30 @@ struct SignInStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
             Spacer().frame(height: 28)
-            StepLabel(text: "STEP 2 OF 4")
+            StepLabel(text: "STEP 2 OF 5")
             VStack(alignment: .leading, spacing: 12) {
                 Text("Keep your links for good.").heading(36).foregroundColor(Tok.text)
-                Text("Sign in to back up your stash and sync it across Macs. Reinstall anytime — everything comes back.")
+                Text("Sign in with Apple or Google. Your stash is backed up and synced across your Macs, and comes back after a reinstall.")
                     .font(14).foregroundColor(Tok.muted).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
             }
-            SignInButtons(onSignedIn: { model.step = store.active.isEmpty ? .shortcut : .restoring })
-            HStack(spacing: 12) {
-                Rectangle().fill(Tok.sand).frame(height: 1)
-                Text("OR").font(12).foregroundColor(Tok.muted)
-                Rectangle().fill(Tok.sand).frame(height: 1)
+            if let err = store.authError, !store.signingIn {
+                HStack(alignment: .top, spacing: 12) {
+                    Icon(name: "triangle-alert", size: 16).padding(.top, 1)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Couldn’t sign in.").font(13, .medium).foregroundColor(Tok.text)
+                        Text(err == AuthError.timedOut.localizedDescription || err.isEmpty
+                             ? "The sign-in window closed before it finished, or you’re offline. Nothing was saved — try again."
+                             : err)
+                            .font(13).foregroundColor(Tok.muted).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(.horizontal, 16).padding(.vertical, 14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: Radius.control).fill(Tok.surface))
+                .overlay(RoundedRectangle(cornerRadius: Radius.control).strokeBorder(Tok.text, lineWidth: 1))
             }
-            Button { model.step = .guestConfirm } label: {
-                HStack(spacing: 10) { Icon(name: "user-round", size: 16); Text("Continue as guest") }
-            }
-            .buttonStyle(SoftButtonStyle(height: 50, fullWidth: true))
-            .disabled(store.signingIn)
             Spacer()
+            SignInButtons(showsError: false, onSignedIn: { model.afterSignIn() })
             HStack(alignment: .top, spacing: 8) {
                 Icon(name: "lock", size: 14).opacity(0.6).padding(.top, 2)
                 Text("We store the links you pin — never your browsing history.").font(13).foregroundColor(Tok.muted)
@@ -128,26 +180,39 @@ struct SignInStep: View {
     }
 }
 
+/// While the plan is checked right after sign-in.
+struct CheckingPlanStep: View {
+    var body: some View {
+        VStack(spacing: 14) {
+            ProgressView().controlSize(.large)
+            Text("Checking your plan…").font(14).foregroundColor(Tok.muted)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Tok.bg)
+    }
+}
+
 /// Apple + Google buttons with progress and error states. Shared by onboarding and Settings.
 struct SignInButtons: View {
     var height: CGFloat = 50
     var sideBySide = false
+    var showsError = true
     var onSignedIn: () -> Void
     @ObservedObject private var store = Store.shared
     @State private var pending: AuthProvider?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            let layout = sideBySide ? AnyLayout(HStackLayout(spacing: 10)) : AnyLayout(VStackLayout(spacing: 10))
+            let layout = sideBySide ? AnyLayout(HStackLayout(spacing: 10)) : AnyLayout(VStackLayout(spacing: 16))
             layout {
                 if Config.appleSignInEnabled {
                     Button { go(.apple) } label: {
                         HStack(spacing: 10) {
-                            Icon(name: "apple", size: 17, color: Palette.ink)
+                            Icon(name: "apple", size: 17, color: Tok.bg)
                             Text(pending == .apple ? "Waiting for browser…" : "Continue with Apple")
                         }
                     }
-                    .buttonStyle(PrimaryButtonStyle(height: height, fullWidth: true))
+                    .buttonStyle(InkButtonStyle(height: height))
                 }
                 Button { go(.google) } label: {
                     HStack(spacing: 10) {
@@ -155,8 +220,7 @@ struct SignInButtons: View {
                         Text(pending == .google ? "Waiting for browser…" : "Continue with Google").font(14)
                     }
                 }
-                .buttonStyle(Config.appleSignInEnabled ? AnyButtonStyle(OutlineButtonStyle(height: height, fullWidth: true))
-                                                       : AnyButtonStyle(PrimaryButtonStyle(height: height, fullWidth: true)))
+                .buttonStyle(PrimaryButtonStyle(height: height, fullWidth: true))
             }
             .disabled(store.signingIn)
             if store.signingIn {
@@ -166,7 +230,7 @@ struct SignInButtons: View {
                     Spacer()
                     Button("Cancel") { store.cancelSignIn(); pending = nil }.buttonStyle(.plain).font(12).underline()
                 }
-            } else if let err = store.authError {
+            } else if showsError, let err = store.authError {
                 Text(err).font(12).foregroundColor(Tok.text).fixedSize(horizontal: false, vertical: true)
                     .padding(10).frame(maxWidth: .infinity, alignment: .leading)
                     .background(RoundedRectangle(cornerRadius: Radius.control).fill(Tok.surface))
@@ -191,63 +255,6 @@ struct AnyButtonStyle: ButtonStyle {
     private let make: (Configuration) -> AnyView
     init<S: ButtonStyle>(_ s: S) { make = { AnyView(s.makeBody(configuration: $0)) } }
     func makeBody(configuration: Configuration) -> some View { make(configuration) }
-}
-
-// 3d
-struct GuestConfirmStep: View {
-    @ObservedObject var model: OnboardingModel
-    private let rows: [(String, String, String, String)] = [
-        ("hard-drive", "Saved on this\nMac only", "cloud", "Backed up\nautomatically"),
-        ("trash-2", "Gone if you\ndelete the app", "archive-restore", "Restored\non reinstall"),
-        ("monitor-off", "No sync\nbetween Macs", "laptop", "Synced across\nyour Macs"),
-    ]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 22) {
-            Spacer().frame(height: 28)
-            StepLabel(text: "STEP 2 OF 4 · GUEST")
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Guest links live on this Mac only.").heading(36).foregroundColor(Tok.text).fixedSize(horizontal: false, vertical: true)
-                Text("If you delete Stashbar, your links go with it. A fresh download starts empty.")
-                    .font(14).foregroundColor(Tok.muted).fixedSize(horizontal: false, vertical: true)
-            }
-            VStack(spacing: 0) {
-                HStack(spacing: 0) {
-                    Text("Guest").font(13).foregroundColor(Tok.muted).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.vertical, 14)
-                    Rectangle().fill(Tok.line).frame(width: 1)
-                    HStack(spacing: 6) { Text("Signed in").font(13, .medium); Icon(name: "sparkles", size: 13) }
-                        .foregroundColor(Tok.text).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.vertical, 14)
-                }
-                ForEach(0..<rows.count, id: \.self) { i in
-                    let r = rows[i]
-                    Rectangle().fill(Tok.line).frame(height: 1)
-                    HStack(spacing: 0) {
-                        HStack(spacing: 10) { Icon(name: r.0, size: 15).opacity(0.55); Text(r.1).font(13).foregroundColor(Tok.muted) }
-                            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.vertical, 12)
-                        Rectangle().fill(Tok.line).frame(width: 1)
-                        HStack(spacing: 10) { Icon(name: r.2, size: 15); Text(r.3).font(13).foregroundColor(Tok.text) }
-                            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.vertical, 12)
-                    }
-                    .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .overlay(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(Tok.line, lineWidth: 1))
-            Spacer()
-            HStack(spacing: 10) {
-                Button("Stay a guest") {
-                    Prefs.shared.guestChosen = true
-                    model.step = .shortcut
-                }
-                .buttonStyle(OutlineButtonStyle(height: 46, fullWidth: true))
-                Button("Sign in instead") { model.step = .signIn }
-                    .buttonStyle(PrimaryButtonStyle(height: 46, fullWidth: true))
-                    .keyboardShortcut(.defaultAction)
-            }
-        }
-        .padding(.horizontal, 40).padding(.bottom, 36).padding(.top, 16)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Tok.bg)
-    }
 }
 
 // 3g
@@ -323,7 +330,7 @@ struct ShortcutStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Spacer().frame(height: 20)
-            StepLabel(text: "STEP 3 OF 4")
+            StepLabel(text: "STEP 4 OF 5")
             Text("One shortcut to remember.").heading(36).foregroundColor(Tok.text)
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 10) {
@@ -372,7 +379,7 @@ struct ShortcutStep: View {
             }
             Spacer()
             HStack {
-                StepDots(index: 2, dark: false)
+                StepDots(index: 3, dark: false)
                 Spacer()
                 Button { model.step = .done } label: {
                     HStack(spacing: 8) { Text("Continue"); Icon(name: "arrow-right", size: 16, color: Palette.ink) }
@@ -438,7 +445,7 @@ struct DoneStep: View {
             }
             .padding(.top, 40)
             Spacer().frame(height: 30)
-            StepLabel(text: "STEP 4 OF 4")
+            StepLabel(text: "STEP 5 OF 5")
             Text("You’re set. Copy a link to try it.").heading(44).foregroundColor(Tok.text).fixedSize(horizontal: false, vertical: true)
             Button {
                 ClipboardWatcher.shared.writeIgnoringChange("https://stashbar.vercel.app/welcome?utm_source=onboarding")

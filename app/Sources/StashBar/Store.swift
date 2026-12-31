@@ -87,8 +87,14 @@ final class Store: ObservableObject {
 
     // MARK: Mutations
 
+    /// Stashing needs a signed-in account with an active plan (trial or Lifetime).
+    /// Without one, the right sign-in / trial / payment window opens instead and nothing is saved.
     @discardableResult
-    func stash(_ cleaned: CleanedLink, title: String? = nil, tags: [String] = []) -> Link {
+    func stash(_ cleaned: CleanedLink, title: String? = nil, tags: [String] = []) -> Link? {
+        guard Billing.shared.canStash else {
+            Billing.shared.presentPaywall()
+            return nil
+        }
         if let i = links.firstIndex(where: { $0.url == cleaned.url }) {
             // Already stashed: bring it back to the top.
             links[i].archived = false
@@ -114,6 +120,10 @@ final class Store: ObservableObject {
     }
 
     func stashClipboard() -> Bool {
+        guard Billing.shared.canStash else {
+            Billing.shared.presentPaywall()
+            return true // handled: the paywall is showing, not "that's not a link"
+        }
         if let c = clipboardLink {
             stash(c)
             return true
@@ -175,6 +185,10 @@ final class Store: ObservableObject {
     }
 
     func importLinks(_ items: [(url: String, title: String?)]) -> Int {
+        guard Billing.shared.canStash else {
+            Billing.shared.presentPaywall()
+            return 0
+        }
         var added = 0
         let existing = Set(links.map { $0.url })
         for item in items {
@@ -275,6 +289,7 @@ final class Store: ObservableObject {
             persist()
             try? await fs.saveProfile(acct)
             await syncNow()
+            await Billing.shared.refresh()
             return true
         } catch AuthError.cancelled {
             return false
@@ -296,6 +311,7 @@ final class Store: ObservableObject {
             Task { try? await fs.deleteDevice(id: dev, uid: uid) }
         }
         auth.signOut()
+        Billing.shared.reset()
         account = nil
         devices = []
         tombstones = []
@@ -313,8 +329,11 @@ final class Store: ObservableObject {
     /// Deletes all server data and the Firebase user, then local data.
     func deleteAccount() async throws {
         guard let uid = account?.uid else { return }
+        // End a running trial first so nothing is ever charged (Lifetime purchases stay on record).
+        await Billing.shared.cancelForDeletion()
         try await fs.deleteEverything(uid: uid)
         try await auth.deleteUser()
+        Billing.shared.reset()
         account = nil
         links = []
         tombstones = []

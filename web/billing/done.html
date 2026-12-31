@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>@view-transition{navigation:auto}</style>
+<title>Back to Stashbar</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/assets/brand/app-icon-accent.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/site.css?v=65">
+<style>
+.pd{max-width:620px;margin:0 auto;padding:96px 24px 72px;text-align:center}
+.pd-ic{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;margin:0 auto 24px;background:var(--accent);font-size:28px;color:var(--ink)}
+.pd[data-s="fail"] .pd-ic,.pd[data-s="cancel"] .pd-ic,.pd[data-s="check"] .pd-ic{background:var(--beige)}
+.pd h1{margin:0 0 14px;font-weight:500;font-size:44px;letter-spacing:-.04em;line-height:1.05}
+.pd p{margin:0 auto;max-width:480px;font-size:17px;line-height:1.6;color:var(--muted)}
+.pd-ref{display:inline-block;margin-top:22px;padding:10px 16px;border-radius:var(--r-m);background:var(--beige);font-size:14px;color:var(--ink);font-variant-numeric:tabular-nums}
+.pd-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:28px}
+@media (max-width:760px){.pd{padding:56px 16px 40px}.pd h1{font-size:34px}}
+</style>
+</head>
+<body>
+<div class="nav-wrap">
+  <header class="nav">
+    <a class="brand" href="/">
+      <img src="/assets/brand/app-icon-accent.svg" width="24" height="24" alt="">
+      <span>Stashbar</span>
+    </a>
+    <nav class="nav-links" aria-label="Main">
+      <a href="/#demo">Desktop</a>
+      <a href="/help">Help</a>
+      <a href="/feedback">Feedback</a>
+      <a href="/privacy">Privacy</a>
+    </nav>
+    <div class="nav-end">
+      <a class="nav-price-btn" href="/#pricing">See pricing</a>
+      <a class="nav-get-btn" data-download href="#">Get Stashbar</a>
+    </div>
+  </header>
+</div>
+<main class="pd" id="pd" data-s="ok">
+  <div class="pd-ic" aria-hidden="true">✓</div>
+  <h1>All set. Head back to Stashbar.</h1>
+  <p>Your checkout on Polar is done. Stashbar picks it up by itself in a few seconds — you can close this tab.</p>
+  <p style="margin-top:14px;font-size:14px">Nothing happening? In Stashbar, press <b>“I’m done — check”</b>.</p>
+  <div class="pd-actions">
+    <a class="btn btn-outline" href="/help">Help</a>
+  </div>
+</main>
+<script type="module" src="/js/site.js?v=56"></script>
+</body>
+</html>

@@ -76,9 +76,9 @@ struct RecordingCap: View {
     var body: some View {
         VStack(alignment: .trailing, spacing: 6) {
             HStack(spacing: 8) {
-                Text("Press new shortcut…").font(13, .medium).foregroundColor(Palette.ink)
-                    .padding(.horizontal, 12).frame(height: 30)
-                    .background(RoundedRectangle(cornerRadius: Radius.control).fill(Palette.accent))
+                Text("Press new shortcut…").font(14, .medium).foregroundColor(Palette.ink)
+                    .padding(.horizontal, 18).frame(height: 35)
+                    .background(RoundedRectangle(cornerRadius: 12).fill(Palette.accent))
                 Button("Cancel") { recording.cancel() }
                     .buttonStyle(.plain).font(12).foregroundColor(Tok.muted).underline()
             }

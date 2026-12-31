@@ -27,9 +27,10 @@ service cloud.firestore {
 
     // Paid plans, written only by the payment server (service account). A signed-in
     // user may read the entitlement for their own verified email.
-    match /entitlements/{email} {
-      allow read: if request.auth != null && request.auth.token.email_verified == true
-        && request.auth.token.email.lower() == email;
+    // Stored by Firebase uid (trial / Lifetime via Polar) or, for older website purchases, by email.
+    match /entitlements/{id} {
+      allow read: if request.auth != null && (request.auth.uid == id
+        || (request.auth.token.email_verified == true && request.auth.token.email.lower() == id));
       allow write: if false;
     }
 

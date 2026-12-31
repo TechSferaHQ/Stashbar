@@ -181,11 +181,13 @@ struct CanvasMain: View {
     @ObservedObject var nav: CanvasNav
     @ObservedObject private var store = Store.shared
     @ObservedObject private var prefs = Prefs.shared
+    @ObservedObject private var billing = Billing.shared
     @FocusState private var searchFocused: Bool
 
     var body: some View {
         let list = store.links(for: nav.view, query: nav.query)
         VStack(alignment: .leading, spacing: 0) {
+            CanvasPlanBanner()
             if store.isSignedIn, store.syncStatus == .offline {
                 Banner(icon: "cloud-off", text: "Offline · changes sync when you’re back", cta: "Retry") {
                     Task { await store.syncNow() }
@@ -261,7 +263,9 @@ struct CanvasMain: View {
                 HStack(spacing: 8) { Icon(name: "plus", size: 15, color: Palette.ink); Text("Add link") }
             }
             .buttonStyle(PrimaryButtonStyle(height: 42))
-            .help("Add link (⌘N)")
+            .help(billing.canStash ? "Add link (⌘N)" : "Stashing is paused")
+            .disabled(!billing.canStash)
+            .opacity(billing.canStash ? 1 : 0.4)
         }
         .padding(.horizontal, 24)
         .padding(.top, 36)

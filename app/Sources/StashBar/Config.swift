@@ -16,9 +16,8 @@ enum Config {
     static let repo = URL(string: "https://github.com/TechSferaHQ/Stashbar")!
     static let latestReleaseAPI = URL(string: "https://api.github.com/repos/TechSferaHQ/Stashbar/releases/latest")!
 
-    /// Apple sign-in needs an Apple Developer account (Services ID + key in Firebase).
-    /// Flip to true once it's configured in the Firebase console.
-    static let appleSignInEnabled = false
+    /// Apple sign-in needs the Apple provider switched on in Firebase (Services ID + key).
+    static let appleSignInEnabled = true
 
     static var isFirebaseConfigured: Bool { !firebaseAPIKey.isEmpty && firebaseAPIKey != "FIREBASE_API_KEY" }
 

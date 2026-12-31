@@ -21,6 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSM
     private var cancellables = Set<AnyCancellable>()
     private var syncTimer: Timer?
     private var updateTimer: Timer?
+    private var planTimer: Timer?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Only one StashBar at a time.
@@ -64,10 +65,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSM
             Task { @MainActor in await Updater.shared.check(quiet: true) }
         }
 
+        // Plan (trial / Lifetime): checked at launch and every 30 minutes.
+        planTimer = Timer.scheduledTimer(withTimeInterval: 30 * 60, repeats: true) { _ in
+            Task { @MainActor in await Billing.shared.refresh() }
+        }
+
         if !prefs.onboarded {
             Windows.shared.showOnboarding()
+        } else if !Store.shared.isSignedIn {
+            // No guest mode: an account is needed to stash.
+            Windows.shared.showOnboarding(startAtSignIn: true)
         } else {
-            Task { await Store.shared.syncNow() }
+            Task {
+                await Store.shared.syncNow()
+                await Billing.shared.refresh()
+                if !Billing.shared.canStash { Billing.shared.presentPaywall() }
+            }
         }
     }
 

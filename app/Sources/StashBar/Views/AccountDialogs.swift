@@ -16,7 +16,6 @@ private struct DialogIcon: View {
 // 3w
 struct SignOutConfirmDialog: View {
     @ObservedObject var nav: SettingsNav
-    @State private var keep = true
     private var store: Store { Store.shared }
 
     var body: some View {
@@ -24,12 +23,8 @@ struct SignOutConfirmDialog: View {
             DialogIcon(name: "log-out")
             VStack(alignment: .leading, spacing: 8) {
                 Text("Sign out of Stashbar?").heading(28).foregroundColor(Tok.text)
-                Text("Your \(store.links.count) links are safe in your account. Choose what stays on this Mac:")
+                Text("Your \(store.links.count) links stay safe in your account. To use Stashbar again, sign in with Apple or Google.")
                     .font(13).foregroundColor(Tok.muted).fixedSize(horizontal: false, vertical: true)
-            }
-            VStack(spacing: 8) {
-                option(true, "Keep a local copy", "Continue as a guest with these links")
-                option(false, "Remove from this Mac", "Start empty. Sign in again to restore everything")
             }
             HStack(spacing: 10) {
                 Button("Cancel") { nav.dialog = nil }
@@ -38,7 +33,7 @@ struct SignOutConfirmDialog: View {
                 Button("Sign out") {
                     Task {
                         await store.syncNow() // push anything pending first
-                        store.signOut(keepLocal: keep)
+                        store.signOut(keepLocal: false)
                         nav.dialog = .signedOut
                     }
                 }
@@ -47,59 +42,24 @@ struct SignOutConfirmDialog: View {
             }
         }
     }
-
-    private func option(_ value: Bool, _ title: String, _ hint: String) -> some View {
-        let on = keep == value
-        return Button { keep = value } label: {
-            HStack(spacing: 12) {
-                ZStack {
-                    Circle().strokeBorder(Tok.text, lineWidth: 1).frame(width: 18, height: 18)
-                    if on { Circle().fill(Tok.text).frame(width: 10, height: 10) }
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(13, .medium).foregroundColor(Tok.text)
-                    Text(hint).font(12).foregroundColor(Tok.muted)
-                }
-                Spacer()
-            }
-            .padding(14)
-            .background(RoundedRectangle(cornerRadius: Radius.control).fill(on ? Tok.surface : Color.clear))
-            .overlay(RoundedRectangle(cornerRadius: Radius.control).strokeBorder(on ? Tok.text : Tok.line, lineWidth: 1))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
 }
 
 // 3wa
 struct SignedOutDialog: View {
     @ObservedObject var nav: SettingsNav
-    @ObservedObject private var store = Store.shared
 
     var body: some View {
         DialogCard {
             DialogIcon(name: "check")
             VStack(alignment: .leading, spacing: 8) {
                 Text("You’re signed out.").heading(28).foregroundColor(Tok.text)
-                Text(store.links.isEmpty
-                     ? "Your links were removed from this Mac. They’re still in your account — sign in again to restore them."
-                     : "Your \(store.links.count) links stayed on this Mac. You’re now using Stashbar as a guest.")
+                Text("Your links are safe in your account. Sign in to keep using Stashbar.")
                     .font(13).foregroundColor(Tok.muted).fixedSize(horizontal: false, vertical: true)
             }
-            HStack(spacing: 12) {
-                Icon(name: "hard-drive", size: 15)
-                Text("Guest mode: links aren’t backed up until you sign in again.").font(13).foregroundColor(Tok.text)
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 14).padding(.vertical, 12)
-            .background(RoundedRectangle(cornerRadius: Radius.control).fill(Tok.surface))
-            HStack(spacing: 10) {
-                Button("Sign in again") { nav.dialog = nil; nav.section = .account }
-                    .buttonStyle(OutlineButtonStyle(height: 46, fullWidth: true))
-                Button("Done") { nav.dialog = nil }
-                    .buttonStyle(PrimaryButtonStyle(height: 46, fullWidth: true))
-                    .keyboardShortcut(.defaultAction)
-            }
+            SignInButtons(height: 46, onSignedIn: {
+                nav.dialog = nil
+                if !Billing.shared.canStash { Billing.shared.presentPaywall() }
+            })
         }
     }
 }
@@ -129,6 +89,16 @@ struct DeleteAccountDialog: View {
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: Radius.card).fill(Tok.surface))
+            if Billing.shared.billingOn, Billing.shared.state == .trial || Billing.shared.state == .trialCancelled {
+                HStack(alignment: .top, spacing: 10) {
+                    Icon(name: "credit-card", size: 14).padding(.top, 2)
+                    Text("Your free trial is cancelled too. You won’t be charged on \(Billing.shared.trialEndText).")
+                        .font(13).foregroundColor(Tok.text).fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.horizontal, 14).padding(.vertical, 12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .overlay(RoundedRectangle(cornerRadius: Radius.control).strokeBorder(Tok.line, lineWidth: 1))
+            }
             Button { ImportExport.export(store.links, format: .json) } label: {
                 HStack(spacing: 8) { Icon(name: "download", size: 14); Text("Export my links first").underline() }
                     .font(13).foregroundColor(Tok.text)

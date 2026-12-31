@@ -30,6 +30,7 @@ struct PopoverView: View {
     }
 
     @ViewBuilder private var main: some View {
+        PopoverPlanBanner(close: actions.close)
         if store.isSignedIn, store.syncStatus == .offline {
             Banner(icon: "cloud-off", text: "Offline · changes sync when you’re back", cta: "Retry") {
                 Task { await store.syncNow() }
@@ -70,7 +71,7 @@ struct PopoverView: View {
             PopoverEmpty(icon: nil, title: "Nothing stashed yet.",
                          message: store.isSignedIn
                             ? "Copy any link and press \(prefs.openShortcut). It’ll be waiting here — and on every Mac you sign in to."
-                            : "Links you stash stay on this Mac. Sign in anytime to back them up — nothing gets lost in the move.",
+                            : "Sign in with Apple or Google to start stashing. Your links are backed up and synced across your Macs.",
                          primary: ("Paste a URL", "link", { ui.adding = true }),
                          secondary: ("Import", { actions.close(); ImportExport.runImport() }))
         } else if list.isEmpty {
@@ -103,7 +104,7 @@ struct PopoverView: View {
                 Text(store.syncLabel).font(12).foregroundColor(Tok.muted).lineLimit(1)
             } else {
                 Avatar(account: nil, size: 20)
-                Text("Guest · this Mac only").font(12).foregroundColor(Tok.muted)
+                Text("Not signed in").font(12).foregroundColor(Tok.muted)
                 Button("Sign in", action: actions.signIn)
                     .buttonStyle(.plain).font(12).foregroundColor(Tok.text).underline()
             }

@@ -76,10 +76,12 @@ final class Windows: NSObject, NSWindowDelegate {
     let canvasNav = CanvasNav()
     let settingsNav = SettingsNav()
     let onboarding = OnboardingModel()
+    let billing = BillingModel()
 
     private var canvasWindow: NSWindow?
     private var settingsWindow: NSWindow?
     private var onboardingWindow: NSWindow?
+    private var billingWindow: NSWindow?
 
     private func makeWindow<V: View>(_ view: V, size: NSSize, min: NSSize, title: String, autosave: String) -> NSWindow {
         let w = NSWindow(contentRect: NSRect(origin: .zero, size: size),
@@ -101,7 +103,7 @@ final class Windows: NSObject, NSWindowDelegate {
     /// One Stashbar surface at a time: showing a window hides the popover and every other
     /// Stashbar window, and the new window takes the place of the one it replaces.
     private func present(_ w: NSWindow) {
-        let previous = [canvasWindow, settingsWindow, onboardingWindow]
+        let previous = [canvasWindow, settingsWindow, onboardingWindow, billingWindow]
             .compactMap { $0 }
             .first { $0 !== w && $0.isVisible }
         if let previous, !w.isVisible { placeCentered(w, over: previous) }
@@ -113,7 +115,7 @@ final class Windows: NSObject, NSWindowDelegate {
     /// Hides the popover and all Stashbar windows except `keep`. State is kept, so going back restores them.
     func hideAll(except keep: NSWindow? = nil) {
         (NSApp.delegate as? AppDelegate)?.closePopover()
-        for w in [canvasWindow, settingsWindow, onboardingWindow].compactMap({ $0 }) where w !== keep {
+        for w in [canvasWindow, settingsWindow, onboardingWindow, billingWindow].compactMap({ $0 }) where w !== keep {
             w.orderOut(nil)
         }
     }
@@ -162,8 +164,9 @@ final class Windows: NSObject, NSWindowDelegate {
         }
     }
 
-    func showOnboarding(replay: Bool = false) {
+    func showOnboarding(replay: Bool = false, startAtSignIn: Bool = false) {
         onboarding.reset(replay: replay)
+        if startAtSignIn { onboarding.step = .signIn }
         if onboardingWindow == nil {
             let w = makeWindow(OnboardingRoot(model: onboarding), size: NSSize(width: 480, height: 620),
                                min: NSSize(width: 480, height: 620), title: "Welcome to Stashbar", autosave: "")
@@ -178,10 +181,29 @@ final class Windows: NSObject, NSWindowDelegate {
         onboardingWindow?.close()
     }
 
+    /// Trial / Lifetime window (same size as onboarding): paywall, card declined, Lifetime unlocked…
+    func showBilling(_ screen: BillingScreen) {
+        if onboardingWindow?.isVisible == true { return } // onboarding is already handling billing
+        billing.show(screen)
+        if billingWindow == nil {
+            let w = makeWindow(BillingRoot(model: billing), size: NSSize(width: 480, height: 620),
+                               min: NSSize(width: 480, height: 620), title: "Stashbar", autosave: "")
+            w.styleMask.remove(.resizable)
+            billingWindow = w
+        }
+        billingWindow?.center()
+        present(billingWindow!)
+    }
+
+    func closeBilling() {
+        billingWindow?.orderOut(nil)
+    }
+
     func windowWillClose(_ notification: Notification) {
         guard let w = notification.object as? NSWindow else { return }
-        if w === onboardingWindow, !Prefs.shared.onboarded {
-            // Closing the tour early still leaves a working app (guest by default).
+        if w === onboardingWindow, !Prefs.shared.onboarded, Store.shared.isSignedIn {
+            // Closing the tour early after signing in still leaves a working app.
+            // Without an account the tour comes back next time: there's no guest mode.
             Prefs.shared.onboarded = true
         }
     }

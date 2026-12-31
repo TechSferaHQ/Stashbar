@@ -93,7 +93,7 @@ struct SettingsSidebar: View {
                         Avatar(account: nil, size: 40)
                     }
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(store.account.map { $0.name.isEmpty ? $0.email : $0.name } ?? "Guest")
+                        Text(store.account.map { $0.name.isEmpty ? $0.email : $0.name } ?? "Not signed in")
                             .font(13).foregroundColor(Tok.sidebarText).lineLimit(1)
                         Text(store.account?.email ?? "this Mac only").font(12).foregroundColor(Tok.sidebarMuted)
                             .lineLimit(1).truncationMode(.tail)
@@ -211,6 +211,7 @@ struct AccountPane: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             if let a = store.account {
+                PlanCard()
                 HStack(spacing: 18) {
                     Button { nav.dialog = .photo } label: {
                         ZStack(alignment: .bottomTrailing) {
@@ -281,7 +282,7 @@ struct AccountPane: View {
                 HStack(spacing: 16) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Sign out of Stashbar").font(13).foregroundColor(Tok.text)
-                        Text("A copy of your \(store.links.count) links can stay on this Mac. Sign back in anytime.")
+                        Text("Your links stay in your account. Sign in again with Apple or Google.")
                             .font(13).foregroundColor(Tok.muted)
                     }
                     Spacer()
@@ -306,12 +307,11 @@ struct AccountPane: View {
             } else {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 8) {
-                        Icon(name: "triangle-alert", size: 13, color: Palette.accent)
-                        Text("GUEST · NOT BACKED UP").font(12).foregroundColor(Palette.accent)
+                        Icon(name: "log-out", size: 13, color: Palette.accent)
+                        Text("NOT SIGNED IN").font(12).foregroundColor(Palette.accent)
                     }
-                    Text(store.links.isEmpty ? "Nothing to lose yet." : "\(store.links.count) link\(store.links.count == 1 ? "" : "s") live only on this Mac.")
-                        .heading(28).foregroundColor(.white)
-                    Text("If you delete Stashbar they’re gone, and a new install starts empty. Sign in to move them all to your account.")
+                    Text("Sign in to keep using Stashbar.").heading(28).foregroundColor(.white)
+                    Text("Your links live in your account. Sign in with Apple or Google and they come back on this Mac.")
                         .font(13).foregroundColor(Palette.mutedOnDark).fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(22)
@@ -319,18 +319,9 @@ struct AccountPane: View {
                 .background(RoundedRectangle(cornerRadius: Radius.card).fill(Palette.charcoal))
 
                 SignInButtons(height: 48, sideBySide: true, onSignedIn: {
-                    store.celebrate("Signed in — your links are backed up")
+                    store.celebrate("Signed in — welcome back")
+                    if !Billing.shared.canStash { Billing.shared.presentPaywall() }
                 })
-
-                HStack(spacing: 10) {
-                    Icon(name: "download", size: 14, color: Tok.muted)
-                    Text("Rather stay a guest? Keep a manual backup.").font(13).foregroundColor(Tok.muted)
-                    Spacer()
-                    Button("Export .json") { ImportExport.export(store.links, format: .json) }
-                        .buttonStyle(.plain).font(13).foregroundColor(Tok.text).underline()
-                }
-                .padding(.horizontal, 16).padding(.vertical, 14)
-                .background(RoundedRectangle(cornerRadius: Radius.control).fill(Tok.surface))
             }
         }
     }
@@ -562,7 +553,7 @@ struct DataPane: View {
                 SettingsRow(icon: "lock", label: "What leaves your Mac",
                             hint: store.isSignedIn
                                 ? "Only the links you stash (URL, title, tags, notes) — stored in your private account. Never clipboard text or browsing history."
-                                : "Nothing. As a guest, your links are stored only on this Mac.") { EmptyView() }
+                                : "Nothing until you sign in.") { EmptyView() }
                 SettingsRow(icon: "trash-2", label: "Clear local cache",
                             hint: "Frees \(ByteCountFormatter.string(fromByteCount: cacheSize, countStyle: .file)) of previews. Links are kept.") {
                     RowButton(title: "Clear cache") {
